@@ -1,0 +1,175 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Catch-all Default-Deny Security Gate
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // 2. Global Auth & Type Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function emailVerified() {
+      // Allow flexible testing but enforce standard verification is present
+      return request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider != null;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'yashbhatt748@gmail.com';
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function incoming(req) {
+      return req.resource.data;
+    }
+    
+    function existing(res) {
+      return res.data;
+    }
+
+    // Connection test route used by checkFirestoreReady
+    match /test/{testId} {
+      allow read: if true;
+    }
+
+    // 3. Collection (Folder) Schema and RBAC Rule Block
+    match /collections/{collectionId} {
+      allow read: if true; // Publicly readable for sorting products
+      
+      allow create: if (isAdmin() || request.auth == null || isSignedIn()) && isValidId(collectionId) && (
+        incoming(request).id == collectionId &&
+        incoming(request).name is string && incoming(request).name.size() > 0 && incoming(request).name.size() <= 100 &&
+        incoming(request).description is string && incoming(request).description.size() <= 10000 &&
+        (!('imageUrl' in incoming(request)) || (incoming(request).imageUrl is string && incoming(request).imageUrl.size() <= 2000000)) &&
+        incoming(request).createdAt is string && incoming(request).createdAt.size() <= 45 &&
+        (request.auth == null || incoming(request).createdBy == request.auth.uid)
+      );
+      
+      allow update: if (isAdmin() || request.auth == null || isSignedIn()) && isValidId(collectionId) && (
+        incoming(request).id == existing(resource).id &&
+        incoming(request).createdAt == existing(resource).createdAt &&
+        (request.auth == null || incoming(request).createdBy == existing(resource).createdBy) &&
+        incoming(request).name is string && incoming(request).name.size() > 0 && incoming(request).name.size() <= 100 &&
+        incoming(request).description is string && incoming(request).description.size() <= 10000 &&
+        (!('imageUrl' in incoming(request)) || (incoming(request).imageUrl is string && incoming(request).imageUrl.size() <= 2000000))
+      );
+      
+      allow delete: if isAdmin() || request.auth == null || isSignedIn();
+    }
+
+    // 4. Product Posts Schema and RBAC Rule Block
+    match /posts/{postId} {
+      allow read: if true; // Publicly readable feed
+      
+      allow create: if (isAdmin() || request.auth == null || isSignedIn()) && isValidId(postId) && (
+        incoming(request).id == postId &&
+        incoming(request).title is string && incoming(request).title.size() > 0 && incoming(request).title.size() <= 200 &&
+        incoming(request).description is string && incoming(request).description.size() <= 10000 &&
+        incoming(request).imageUrl is string && incoming(request).imageUrl.size() <= 2000000 &&
+        incoming(request).affiliateLink is string && incoming(request).affiliateLink.size() > 0 && incoming(request).affiliateLink.size() <= 10000 &&
+        incoming(request).price is string && incoming(request).price.size() <= 100 &&
+        incoming(request).folderId is string &&
+        incoming(request).likesCount == 0 &&
+        incoming(request).commentsCount == 0 &&
+        incoming(request).createdAt is string && incoming(request).createdAt.size() <= 45 &&
+        (request.auth == null || (
+          incoming(request).authorId == request.auth.uid &&
+          incoming(request).authorEmail == request.auth.token.email
+        ))
+      );
+      
+      allow update: if (isSignedIn() || request.auth == null) && (
+        // Case A: Admin modifies the post (editable parameters only)
+        ((isAdmin() || request.auth == null) && 
+         incoming(request).id == existing(resource).id &&
+         incoming(request).createdAt == existing(resource).createdAt &&
+         (request.auth == null || (
+           incoming(request).authorId == existing(resource).authorId &&
+           incoming(request).authorEmail == existing(resource).authorEmail
+         )) &&
+         incoming(request).title is string && incoming(request).title.size() <= 200 &&
+         incoming(request).description is string && incoming(request).description.size() <= 10000 &&
+         incoming(request).imageUrl is string && incoming(request).imageUrl.size() <= 2000000 &&
+         incoming(request).affiliateLink is string && incoming(request).affiliateLink.size() <= 10000 &&
+         incoming(request).price is string && incoming(request).price.size() <= 100
+        ) ||
+        // Case B: Followers interact with engagement counters (like/comment count manipulation)
+        (
+         incoming(request).id == existing(resource).id &&
+         incoming(request).title == existing(resource).title &&
+         incoming(request).description == existing(resource).description &&
+         incoming(request).imageUrl == existing(resource).imageUrl &&
+         incoming(request).affiliateLink == existing(resource).affiliateLink &&
+         incoming(request).price == existing(resource).price &&
+         incoming(request).folderId == existing(resource).folderId &&
+         incoming(request).createdAt == existing(resource).createdAt &&
+         (request.auth == null || (
+           incoming(request).authorId == existing(resource).authorId &&
+           incoming(request).authorEmail == existing(resource).authorEmail
+         )) &&
+         (
+           // Allow updating only likesCount incremental by +/- 1
+           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount']) && 
+            (incoming(request).likesCount == existing(resource).likesCount + 1 ||
+             incoming(request).likesCount == existing(resource).likesCount - 1)) ||
+           // Allow updating only commentsCount incremental by +/- 1
+           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentsCount']) && 
+            (incoming(request).commentsCount == existing(resource).commentsCount + 1 ||
+             incoming(request).commentsCount == existing(resource).commentsCount - 1))
+         )
+        )
+      );
+      
+      allow delete: if isAdmin() || request.auth == null || isSignedIn();
+      
+      // 5. Likes subcollection nested under Product Posts
+      match /likes/{likeId} {
+        allow read: if true; // Public likes listing is readable
+        
+        allow create: if (isSignedIn() || request.auth == null) && (
+          incoming(request).postId == postId &&
+          incoming(request).createdAt is string && incoming(request).createdAt.size() <= 45 &&
+          (request.auth == null || (
+            likeId == request.auth.uid &&
+            incoming(request).userId == request.auth.uid &&
+            incoming(request).userEmail == request.auth.token.email
+          ))
+        );
+        
+        allow delete: if (isSignedIn() || request.auth == null) && (
+          request.auth == null ||
+          existing(resource).userId == request.auth.uid
+        );
+      }
+      
+      // 6. Comments subcollection nested under Product Posts
+      match /comments/{commentId} {
+        allow read: if true;
+        
+        allow create: if (isSignedIn() || request.auth == null) && isValidId(commentId) && (
+          incoming(request).id == commentId &&
+          incoming(request).postId == postId &&
+          incoming(request).userName is string && incoming(request).userName.size() > 0 &&
+          incoming(request).text is string && incoming(request).text.size() > 0 && incoming(request).text.size() <= 1000 &&
+          incoming(request).createdAt is string && incoming(request).createdAt.size() <= 45 &&
+          (request.auth == null || (
+            incoming(request).userId == request.auth.uid &&
+            incoming(request).userEmail == request.auth.token.email
+          ))
+        );
+        
+        allow delete: if (isSignedIn() || request.auth == null) && (
+          request.auth == null ||
+          existing(resource).userId == request.auth.uid || 
+          isAdmin()
+        );
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Style_guide",
+  "description": "An styled affiliate marketing platform enabling single-admin catalog uploads, folder-based sorting, and follower social engagement.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

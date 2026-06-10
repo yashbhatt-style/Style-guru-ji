@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "Collection": {
+      "title": "Collection",
+      "description": "A product category or folder (e.g., Summer Clothes, Winter Clothing) manageable only by the admin user",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the collection"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the collection"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the collection"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when created"
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the admin who created it"
+        }
+      },
+      "required": ["id", "name", "createdAt", "createdBy"]
+    },
+    "ProductPost": {
+      "title": "ProductPost",
+      "description": "An Instagram-like product card containing affiliate marketing info, media, tags, and engagement counters",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the post"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title or name of the product"
+        },
+        "description": {
+          "type": "string",
+          "description": "Full details or product about section"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Primary product image URL"
+        },
+        "videoUrl": {
+          "type": "string",
+          "description": "Optional product short video URL"
+        },
+        "affiliateLink": {
+          "type": "string",
+          "description": "The target affiliate URL for purchasing"
+        },
+        "price": {
+          "type": "string",
+          "description": "Price tag of the product"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Foreign key pointing to a Collection id"
+        },
+        "likesCount": {
+          "type": "integer",
+          "description": "Reactive count of follower likes"
+        },
+        "commentsCount": {
+          "type": "integer",
+          "description": "Reactive count of user comments"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of upload"
+        },
+        "authorId": {
+          "type": "string",
+          "description": "UID of the uploader"
+        },
+        "authorEmail": {
+          "type": "string",
+          "description": "Uploader email address"
+        }
+      },
+      "required": ["id", "title", "description", "imageUrl", "affiliateLink", "folderId", "likesCount", "commentsCount", "createdAt", "authorId", "authorEmail"]
+    },
+    "Like": {
+      "title": "Like",
+      "description": "Engagement record representing a viewer liking a product post",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the user who liked the post"
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Email details of the user"
+        },
+        "postId": {
+          "type": "string",
+          "description": "ID of the target ProductPost"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the like"
+        }
+      },
+      "required": ["userId", "userEmail", "postId", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "A viewer-submitted opinion or question on a specific product",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID of the comment"
+        },
+        "postId": {
+          "type": "string",
+          "description": "ID of the target ProductPost"
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of commenter"
+        },
+        "userName": {
+          "type": "string",
+          "description": "Display name of commenters"
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Email address of the commenter"
+        },
+        "text": {
+          "type": "string",
+          "description": "Textual comment content"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of creation"
+        }
+      },
+      "required": ["id", "postId", "userId", "userName", "userEmail", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/collections/{collectionId}": {
+      "schema": "Collection",
+      "description": "Folder hierarchy for product sorting"
+    },
+    "/posts/{postId}": {
+      "schema": "ProductPost",
+      "description": "Affiliate items with engagement details"
+    },
+    "/posts/{postId}/likes/{likeId}": {
+      "schema": "Like",
+      "description": "Subcollection store of unique likes on a post"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Subcollection store of comments on a post"
+    }
+  }
+}

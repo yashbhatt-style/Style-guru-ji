@@ -1,0 +1,29 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Playfair Display", Georgia, serif;
+
+  --color-brand-instagram-pink: #f43f5e; /* Elegant Rose Red default replacing insta */
+  --color-brand-instagram-orange: #38bdf8; /* Elegant Electric Sky Blue */
+  --color-brand-instagram-purple: #833AB4;
+}
+
+/* Custom scrollbar layout for Instagram stories row */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Base custom styles to ensure micro-interactions feel completely authentic */
+body {
+  background-color: #fcfcfd;
+  color: #111827;
+  font-family: var(--font-sans);
+}
